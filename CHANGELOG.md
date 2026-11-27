@@ -1,3 +1,9 @@
+# Unreleased
+
+## Bug fixes
+
+- Fixed a completeness recalculation that changed no score still flushing the dashboard product statistics whenever a channel had no completeness settings. Only rows actually removed or rescored now count as a change.
+
 # 3.1.4 — November 23rd, 2026
 
 This is a security release. Upgrade promptly and follow the upgrade steps: several actions now require a permission they did not check before, and some Magic AI platform and import settings that were accepted before are now refused.
