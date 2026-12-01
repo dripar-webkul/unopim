@@ -1,5 +1,5 @@
 const { test, expect } = require('../../../../utils/fixtures');
-const { navigateTo, clickSaveAndExpect } = require('../../../../utils/helpers');
+const { navigateTo, clickSaveAndExpect, waitForAppReady } = require('../../../../utils/helpers');
 const path = require('path');
 
 test.describe('Locale Import', () => {
@@ -31,13 +31,15 @@ test.describe('Locale Import', () => {
         await adminPage.keyboard.press('Enter');
         await adminPage.waitForLoadState('networkidle');
 
-        const itemRow = adminPage.locator('div', { hasText: importCode });
-        await itemRow.locator('span[title="Import"]').first().click();
+        const itemRow = adminPage.locator('.row', { hasText: importCode });
+        await expect(itemRow).toBeVisible({ timeout: 10000 });
+        await itemRow.getByTitle('Import', { exact: true }).click();
 
         await expect(adminPage).toHaveURL(/\/admin\/data-transfer\/imports\/import/);
+        await waitForAppReady(adminPage);
 
         const importNowBtn = adminPage.getByRole('button', { name: 'Import Now' });
-        await expect(importNowBtn).toBeVisible({ timeout: 5000 });
+        await expect(importNowBtn).toBeVisible();
         await importNowBtn.click();
 
         await expect(adminPage.locator('.overflow-hidden.box-shadow').getByText(/Job queued|Queued|Processing|Completed/i).first()).toBeVisible({ timeout: 20000 });
@@ -49,8 +51,9 @@ test.describe('Locale Import', () => {
         await adminPage.keyboard.press('Enter');
         await adminPage.waitForLoadState('networkidle');
 
-        const itemRow = adminPage.locator('div', { hasText: importCode });
-        await itemRow.locator('span[title="Delete"]').first().click();
+        const itemRow = adminPage.locator('.row', { hasText: importCode });
+        await expect(itemRow).toBeVisible({ timeout: 10000 });
+        await itemRow.getByTitle('Delete', { exact: true }).click();
         await adminPage.getByRole('button', { name: 'Delete' }).click();
 
         await expect(adminPage.locator('#app').getByText(/Import deleted successfully/i)).toBeVisible();
