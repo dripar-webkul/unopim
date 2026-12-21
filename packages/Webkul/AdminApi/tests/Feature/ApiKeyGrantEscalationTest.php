@@ -128,3 +128,82 @@ it('forbids a limited admin from renewing the credentials of an all-access API k
 
     expect($robot->fresh()->password)->toBe($robot->password);
 });
+
+it('forbids a limited admin from downgrading an existing all-access API key', function () {
+    $this->loginWithPermissions('custom', apiKeyGrantManagerPermissions());
+
+    $robot = Admin::factory()->create(['type' => 'api']);
+
+    $apiKey = Apikey::factory()->create(['admin_id' => $robot->id, 'permission_type' => 'all', 'permissions' => []]);
+
+    $this->put(route('admin.configuration.integrations.update', $apiKey->id), [
+        'name'            => 'ZZ-Downgraded-'.uniqid(),
+        'permission_type' => 'custom',
+        'permissions'     => [],
+    ])->assertForbidden();
+
+    $fresh = $apiKey->fresh();
+
+    expect($fresh->permission_type)->toBe('all')
+        ->and($fresh->name)->toBe($apiKey->name);
+});
+
+it('forbids a limited admin from updating an API key whose existing scopes it does not hold', function () {
+    $this->loginWithPermissions('custom', apiKeyGrantManagerPermissions(['catalog', 'catalog.products']));
+
+    $robot = Admin::factory()->create(['type' => 'api']);
+
+    $apiKey = Apikey::factory()->create([
+        'admin_id'        => $robot->id,
+        'permission_type' => 'custom',
+        'permissions'     => ['api', 'api.catalog', 'api.catalog.products', 'api.catalog.products.delete'],
+    ]);
+
+    $this->put(route('admin.configuration.integrations.update', $apiKey->id), [
+        'name'            => $apiKey->name,
+        'permission_type' => 'custom',
+        'permissions'     => ['api', 'api.catalog', 'api.catalog.products'],
+    ])->assertForbidden();
+
+    expect($apiKey->fresh()->permissions)->toBe(['api', 'api.catalog', 'api.catalog.products', 'api.catalog.products.delete']);
+});
+
+it('lets a limited admin update a custom API key whose current and requested scopes it holds', function () {
+    $this->loginWithPermissions('custom', apiKeyGrantManagerPermissions(['catalog', 'catalog.products']));
+
+    $robot = Admin::factory()->create(['type' => 'api']);
+
+    $apiKey = Apikey::factory()->create([
+        'admin_id'        => $robot->id,
+        'permission_type' => 'custom',
+        'permissions'     => ['api', 'api.catalog', 'api.catalog.products'],
+    ]);
+
+    $newName = 'ZZ-Updated-'.uniqid();
+
+    $this->put(route('admin.configuration.integrations.update', $apiKey->id), [
+        'name'            => $newName,
+        'permission_type' => 'custom',
+        'permissions'     => ['api', 'api.catalog', 'api.catalog.products'],
+    ])->assertRedirect();
+
+    expect($apiKey->fresh()->name)->toBe($newName);
+});
+
+it('rejects non-array permissions when updating an API key', function () {
+    $this->loginAsAdmin();
+
+    $robot = Admin::factory()->create(['type' => 'api']);
+
+    $apiKey = Apikey::factory()->create([
+        'admin_id'        => $robot->id,
+        'permission_type' => 'custom',
+        'permissions'     => ['api'],
+    ]);
+
+    $this->put(route('admin.configuration.integrations.update', $apiKey->id), [
+        'name'            => $apiKey->name,
+        'permission_type' => 'custom',
+        'permissions'     => 'not-an-array',
+    ])->assertSessionHasErrors(['permissions']);
+});
